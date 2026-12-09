@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends, Query
+from fastapi import FastAPI, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from typing import List, Optional
 import pandas as pd
@@ -56,8 +56,8 @@ def get_reports_summary(
 # Endpoint: /api/findings
 @app.get("/api/findings")
 def get_findings(
-    page: int = 1,
-    limit: int = 15,
+    page: int = Query(1, ge=1),
+    limit: int = Query(15, ge=1, le=100),
     severity: Optional[str] = None,
     filter_target: Optional[str] = "observed",
     search: Optional[str] = None,
@@ -113,14 +113,15 @@ def get_descriptive_trends(
 ):
     df = pd.read_sql(db.query(Finding).statement, db.bind)
     if df.empty:
-        return {}
-    
-    ts_df = df.groupby('discovery_date').size().reset_index(name='total_findings')
-    ts_df.set_index('discovery_date', inplace=True)
+        return {"dates": [], "total_findings": [], "rolling_3_mean": [], "growth_rate": []}
+
+    df['discovery_date'] = pd.to_datetime(df['discovery_date'])
+    full_days = pd.date_range(df['discovery_date'].min(), df['discovery_date'].max(), freq='D')
+    ts_df = df.groupby('discovery_date').size().reindex(full_days, fill_value=0).to_frame(name='total_findings')
     ts_df = trend_model.feature_engineering(ts_df)
     
     return {
-        "dates": ts_df.index.astype(str).tolist(),
+        "dates": ts_df.index.strftime('%Y-%m-%d').tolist(),
         "total_findings": ts_df['total_findings'].tolist(),
         "rolling_3_mean": ts_df['total_rolling_3'].fillna(0).tolist(),
         "growth_rate": ts_df['total_pop_change'].fillna(0).tolist()
@@ -131,14 +132,14 @@ def get_descriptive_trends(
 def get_trend_forecast(db: Session = Depends(get_db)):
     df = pd.read_sql(db.query(Finding).statement, db.bind)
     if df.empty:
-        return {"error": "No data available for forecasting."}
-    
-    ts_df = df.groupby('discovery_date').size().reset_index(name='total_findings')
-    ts_df.set_index('discovery_date', inplace=True)
-    
-    # Train the forecaster on the full dataset
-    trend_model.train_evaluate(ts_df['total_findings'].values, validation_splits=3)
-    forecast_results = trend_model.forecast(steps=30)
+        raise HTTPException(status_code=404, detail="No data available for forecasting.")
+
+    df['discovery_date'] = pd.to_datetime(df['discovery_date'])
+    full_days = pd.date_range(df['discovery_date'].min(), df['discovery_date'].max(), freq='D')
+    ts_series = df.groupby('discovery_date').size().reindex(full_days, fill_value=0).values
+
+    metrics = trend_model.train_evaluate(ts_series, validation_splits=3)
+    forecast_results = trend_model.forecast(steps=30, ts_series=ts_series, validation_metrics=metrics)
     
     return {
         "model_used": forecast_results["model_used"],

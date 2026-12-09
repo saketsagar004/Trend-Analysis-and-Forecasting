@@ -8,9 +8,12 @@ import numpy as np
 import joblib
 import os
 
+from pathlib import Path
+
 class SeverityClassifier:
-    def __init__(self, model_path="artifacts/severity_xgb_model.pkl"):
-        self.model_path = model_path
+    def __init__(self, model_path=None):
+        default_path = Path(__file__).resolve().parent.parent / "artifacts" / "severity_xgb_model.pkl"
+        self.model_path = str(model_path or default_path)
         self.model = None
         self.baseline_model = None
         self.features = ['exploitability_score', 'impact_score', 'remediation_complexity']

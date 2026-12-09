@@ -18,8 +18,11 @@ class RiskCalculator:
         risk_score *= self.threat_factor
         if is_recurring:
             risk_score += self.recurring_penalty
-            
-        return max(0, min(risk_score, 100)) # Scale out of 100 roughly
+
+        # Normalize theoretical max (34.4 for 0-10 inputs) onto 0-100 scale
+        max_raw = ((10.0 * self.exploit_weight) + (10.0 * self.impact_weight)) * 2.0 * self.criticality_weight * self.threat_factor + self.recurring_penalty
+        normalized = (risk_score / max(max_raw, 1e-8)) * 100.0
+        return round(max(0.0, min(normalized, 100.0)), 2)
         
     def get_inherent_risk_band(self, inherent_risk_score):
         if inherent_risk_score >= 70:
@@ -40,7 +43,9 @@ class RiskCalculator:
         final_score = inherent_risk_score * severity_multiplier
         final_score = max(0, min(final_score, 100))
         
-        if final_score >= 75:
+        if final_score >= 90:
+            band = "Critical"
+        elif final_score >= 75:
             band = "High"
         elif final_score >= 45:
             band = "Medium"

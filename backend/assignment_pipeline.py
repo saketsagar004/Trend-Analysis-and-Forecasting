@@ -247,15 +247,17 @@ def main():
     print("\n=== WEEKLY HIGH+CRITICAL FINDINGS (WAPE & MAE) ===")
     print(weekly_hc_eval["metrics"].to_string(index=False))
 
-    # D9: Structured Forecast Output
+    # D9: Structured Forecast Output (retrospective holdout evaluation)
     d9_output = {
         "generated_at": datetime.utcnow().isoformat() + "Z",
+        "evaluation_type": "retrospective_holdout_backtest",
         "indicator": "total_findings",
         "frequency": "D",
         "model_name": "Google TimesFM 3.0",
-        "historical_dates": [str(d.date()) for d in data["daily_total"].index[-30:]],
-        "historical_values": [int(v) for v in data["daily_total"].values[-30:]],
+        "historical_dates": [str(d.date()) for d in daily_eval["train_dates"][-30:]],
+        "historical_values": [int(v) for v in daily_eval["train"][-30:]],
         "forecast_dates": [str(d.date()) for d in daily_eval["test_dates"]],
+        "actual_holdout_values": [int(v) for v in daily_eval["test"]],
         "predicted_values": [round(float(v), 2) for v in daily_eval["preds"]["TimesFM-3.0"]],
         "evaluation_metrics": daily_eval["metrics"][daily_eval["metrics"]["model"] == "TimesFM-3.0"].to_dict(orient="records"),
     }
