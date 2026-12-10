@@ -1,11 +1,12 @@
+import os
 from fastapi import FastAPI, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from typing import List, Optional
 import pandas as pd
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from db.database import engine, get_db, Base
-from db.models import Report, Finding
+from db.models import Report, Finding, Prediction
 from api.schemas import SeverityPredictRequest, PredictionOutput
 from ml_models.risk_calculator import RiskCalculator
 from ml_models.severity_classifier import SeverityClassifier
@@ -19,11 +20,17 @@ app = FastAPI(title="Cyber Audit AI Platform API")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
 )
+
+DEFAULT_HORIZON = int(os.getenv("TIMESFM_HORIZON", "30"))
+DEFAULT_SPLITS = int(os.getenv("TIMESFM_SPLITS", "3"))
+MODEL_VERSION = os.getenv("MODEL_VERSION", "v1.1.0-xgb")
+DATASET_VERSION = os.getenv("DATASET_VERSION", "v1.0")
+_FORECAST_CACHE = {}
 
 risk_calc = RiskCalculator()
 severity_model = SeverityClassifier()
@@ -135,23 +142,32 @@ def get_trend_forecast(db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="No data available for forecasting.")
 
     df['discovery_date'] = pd.to_datetime(df['discovery_date'])
-    full_days = pd.date_range(df['discovery_date'].min(), df['discovery_date'].max(), freq='D')
+    last_date = df['discovery_date'].max()
+    full_days = pd.date_range(df['discovery_date'].min(), last_date, freq='D')
     ts_series = df.groupby('discovery_date').size().reindex(full_days, fill_value=0).values
 
-    metrics = trend_model.train_evaluate(ts_series, validation_splits=3)
-    forecast_results = trend_model.forecast(steps=30, ts_series=ts_series, validation_metrics=metrics)
-    
-    return {
+    cache_key = (len(ts_series), str(last_date.date()), DEFAULT_HORIZON, DEFAULT_SPLITS)
+    if cache_key in _FORECAST_CACHE:
+        return _FORECAST_CACHE[cache_key]
+
+    metrics = trend_model.train_evaluate(ts_series, validation_splits=DEFAULT_SPLITS)
+    forecast_results = trend_model.forecast(steps=DEFAULT_HORIZON, ts_series=ts_series, validation_metrics=metrics)
+    forecast_dates = [(last_date + timedelta(days=i + 1)).strftime('%Y-%m-%d') for i in range(DEFAULT_HORIZON)]
+
+    response_payload = {
         "model_used": forecast_results["model_used"],
         "validation_metrics": forecast_results["validation_metrics"],
         "forecast_steps": list(range(len(forecast_results["forecast"]))),
+        "forecast_dates": forecast_dates,
         "forecast_values": forecast_results["forecast"],
         "confidence_intervals": forecast_results["confidence_intervals"]
     }
+    _FORECAST_CACHE[cache_key] = response_payload
+    return response_payload
 
 # Endpoint: /api/severity/predict
 @app.post("/api/severity/predict", response_model=PredictionOutput)
-def predict_severity(request: SeverityPredictRequest):
+def predict_severity(request: SeverityPredictRequest, db: Session = Depends(get_db)):
     inherent_risk = risk_calc.calculate_inherent_risk(
         request.exploitability_score, 
         request.impact_score, 
@@ -169,7 +185,25 @@ def predict_severity(request: SeverityPredictRequest):
     })
     
     final_risk, final_band = risk_calc.get_final_risk(inherent_risk, model_output['predicted_severity'])
-    
+    now = datetime.now()
+
+    if request.finding_id:
+        existing_finding = db.query(Finding).filter(Finding.finding_id == request.finding_id).first()
+        if existing_finding:
+            db.add(Prediction(
+                finding_id=request.finding_id,
+                inherent_risk_score=round(inherent_risk, 2),
+                inherent_risk_band=inherent_band,
+                predicted_severity=model_output['predicted_severity'],
+                severity_confidence=round(float(model_output['confidence_score']), 4),
+                final_risk_score=round(final_risk, 2),
+                final_risk_band=final_band,
+                model_version=MODEL_VERSION,
+                dataset_version=DATASET_VERSION,
+                prediction_timestamp=now
+            ))
+            db.commit()
+
     return PredictionOutput(
         inherent_risk_score=round(inherent_risk, 2),
         inherent_risk_band=inherent_band,
@@ -177,8 +211,8 @@ def predict_severity(request: SeverityPredictRequest):
         confidence_score=round(float(model_output['confidence_score']), 4),
         final_risk_score=round(final_risk, 2),
         final_risk_band=final_band,
-        model_version="v1.1.0-xgb",
-        dataset_version="v1.0",
-        prediction_timestamp=datetime.now(),
+        model_version=MODEL_VERSION,
+        dataset_version=DATASET_VERSION,
+        prediction_timestamp=now,
         explanation={k: round(float(v), 4) for k, v in model_output['explanation'].items()}
     )

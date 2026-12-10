@@ -4,7 +4,8 @@ import './App.css';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend, ResponsiveContainer, ComposedChart, Area } from 'recharts';
 import { ShieldAlert, TrendingUp, Search, Database, ListFilter, BookOpen, X } from 'lucide-react';
 
-const API_BASE = 'http://localhost:8000/api';
+const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api';
+const DB_VIEWER_URL = import.meta.env.VITE_DB_URL || 'http://127.0.0.1:8080';
 
 function App() {
   const [summary, setSummary] = useState(null);

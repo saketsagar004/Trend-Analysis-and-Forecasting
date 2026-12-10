@@ -53,13 +53,13 @@ class Finding(Base):
     severity_label = Column(String)
     
     report = relationship("Report", back_populates="findings")
-    predictions = relationship("Prediction", back_populates="finding", uselist=False)
+    predictions = relationship("Prediction", back_populates="finding")
 
 class Prediction(Base):
     __tablename__ = "predictions"
 
     prediction_id = Column(Integer, primary_key=True, index=True, autoincrement=True)
-    finding_id = Column(String, ForeignKey("findings.finding_id"), unique=True)
+    finding_id = Column(String, ForeignKey("findings.finding_id"), index=True)
     
     inherent_risk_score = Column(Float)
     inherent_risk_band = Column(String)
