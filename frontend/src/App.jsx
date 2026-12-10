@@ -13,6 +13,7 @@ function App() {
   const [forecast, setForecast] = useState(null);
   const [forecastMetrics, setForecastMetrics] = useState(null);
   const [forecastLoading, setForecastLoading] = useState(false);
+  const [forecastError, setForecastError] = useState('');
   const [showLogicModal, setShowLogicModal] = useState(false);
   
   // Findings Explorer State
@@ -90,17 +91,22 @@ function App() {
   const fetchForecast = async () => {
     try {
       setForecastLoading(true);
+      setForecastError('');
       const castRes = await axios.get(`${API_BASE}/trends/forecast`);
-      const forecastData = castRes.data.forecast_steps.map((step, i) => ({
-        step: `Forecast ${step}`,
+      const intervals = castRes.data.confidence_intervals;
+      const dates = castRes.data.forecast_dates || [];
+      const forecastData = (castRes.data.forecast_steps || []).map((step, i) => ({
+        date: dates[i] || `Forecast ${step}`,
         value: castRes.data.forecast_values[i],
-        ci_lower: castRes.data.confidence_intervals[i][0],
-        ci_upper: castRes.data.confidence_intervals[i][1]
+        ci_lower: intervals && intervals[i] ? intervals[i][0] : null,
+        ci_upper: intervals && intervals[i] ? intervals[i][1] : null
       }));
       setForecast(forecastData);
       setForecastMetrics(castRes.data.validation_metrics);
     } catch (err) {
       console.error('Failed to fetch forecast:', err);
+      setForecast(null);
+      setForecastError(err.response?.data?.detail || 'Failed to load forecast data.');
     } finally {
       setForecastLoading(false);
     }
@@ -173,7 +179,7 @@ function App() {
           </button>
 
           <a 
-            href="http://localhost:8080" 
+            href={DB_VIEWER_URL} 
             target="_blank" 
             rel="noreferrer"
             style={{
@@ -255,11 +261,17 @@ function App() {
                   </div>
                 )}
 
+                {forecastError && (
+                  <div style={{ color: '#dc2626', fontSize: '0.875rem', marginBottom: '0.5rem' }}>
+                    {forecastError}
+                  </div>
+                )}
+
                 <div className="chart-wrapper">
                   <ResponsiveContainer width="100%" height={280}>
                     <ComposedChart data={forecast || []}>
                       <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                      <XAxis dataKey="step" tick={false} />
+                      <XAxis dataKey="date" tick={{ fontSize: 11 }} />
                       <YAxis />
                       <RechartsTooltip />
                       <Legend />

@@ -10,13 +10,13 @@
 | 06 | Hardcoded model identity | **Resolved** | `backend/main.py` | Configurable via `MODEL_VERSION` and `DATASET_VERSION` env vars |
 | 07 | Silent model failure | **Resolved** | `backend/ml_models/trend_forecaster.py` | Removed global `warnings.filterwarnings('ignore')`; added `logging` |
 | 08 | Incorrect TimesFM attribution | **Resolved** | `backend/ml_models/trend_forecaster.py` | Fallback returns `model_used="fallback_mean"`, never `timesfm_3.0` |
-| 09 | Artificial uncertainty | **Resolved** | `backend/ml_models/trend_forecaster.py` | Docstring & UI aligned to 10th–90th percentile (80%) quantiles |
+| 09 | Artificial uncertainty | **Resolved** | `backend/ml_models/trend_forecaster.py`, `frontend/src/App.jsx` | `fallback_mean` returns `confidence_intervals: None`; verified in `test_fallback_mean_no_fabricated_intervals` |
 | 10 | Unverified quantile extraction | **Resolved** | `backend/ml_models/trend_forecaster.py` | Shape & ordering (`min`/`max`) validated before indexing |
 | 11 | Incorrect time axis | **Resolved** | `backend/main.py` | `/api/trends/descriptive` and `/api/trends/forecast` reindex onto complete `D` grid |
-| 12 | Zero versus missing data | **Documented** | `docs/OBJECTIVE2_TECHNICAL_REPORT.md` | Documented zero-fill rationale for `discovery_date` counts |
+| 12 | Zero versus missing data | **Partial (Documented)** | `docs/OBJECTIVE2_TECHNICAL_REPORT.md` | Documented zero-fill rationale for `discovery_date` counts; report-submission completeness check not implemented |
 | 13 | Stale validation state | **Resolved** | `backend/ml_models/trend_forecaster.py` | Returns error dict for `<10` points; verified in `pytest` |
 | 14 | Shared mutable state | **Resolved** | `backend/ml_models/trend_forecaster.py`, `backend/main.py` | `forecast()` accepts `ts_series` and `validation_metrics` directly |
-| 15 | Unnecessary repeated computation | **Resolved** | `backend/main.py` | Added `_FORECAST_CACHE` keyed by `(len, last_date, horizon, splits)` |
+| 15 | Unnecessary repeated computation | **Resolved** | `backend/main.py` | `_FORECAST_CACHE` keyed by `(sha256(ts_series), last_date, horizon, splits)` |
 | 16 | Mislabelled backtest | **Resolved** | `backend/assignment_pipeline.py`, `docs/d9_structured_forecast.json` | Disjoint `historical_dates` vs `forecast_dates`; verified in `test_d9_structured_forecast_disjoint_dates` |
 | 17 | Model selection is fixed | **Intentional** | `backend/assignment_pipeline.py`, `backend/main.py` | TimesFM 3.0 is the designated live forecaster; ARIMA compared offline |
 | 18 | Metric and horizon issues | **Resolved** | `backend/assignment_pipeline.py`, `backend/main.py` | Zero-denom WAPE tested in `test_wape_zero_denominator_handling`; API returns `forecast_dates` |
@@ -36,7 +36,7 @@
 | 32 | Unbounded queries | **Resolved** | `backend/main.py` | `Query(15, ge=1, le=100)` on `/api/findings` |
 | 33 | Database integrity gaps | **Resolved (FK)** | `backend/db/database.py` | Enabled `PRAGMA foreign_keys=ON` on SQLite connect |
 | 34 | Random data displayed as measured | **Intentional** | `backend/data/synthetic_generator.py` | Synthetic dataset disclosed |
-| 35 | Misleading interface on failure | **Partial** | `frontend/src/App.jsx` | Env URLs updated; `vite build` passes |
+| 35 | Misleading interface on failure | **Resolved** | `frontend/src/App.jsx` | Displays user-facing `forecastError` banner and clears stale forecast on failure; `vite build` passes |
 | 36 | Inconsistent empty-data contract | **Resolved** | `backend/main.py` | `/api/trends/descriptive` returns empty arrays; `/api/trends/forecast` raises `HTTPException(404)` |
-| 37 | Verification does not enforce correctness | **Resolved** | `backend/tests/test_remediation.py` | Added `pytest` suite with real `assert`s (4/4 fast tests passed) |
-| 38 | Known model limitation not a release gate | **Documented** | `docs/OBJECTIVE2_TECHNICAL_REPORT.md` | Documented as proof-of-concept limitation |
+| 37 | Verification does not enforce correctness | **Resolved** | `backend/tests/test_remediation.py`, `backend/tests/test_http_contract.py` | `6/6` core `pytest` assertions passed; `TestClient` HTTP contract test hung on Windows `anyio` portal |
+| 38 | Known model limitation not a release gate | **Partial (Documented)** | `docs/OBJECTIVE2_TECHNICAL_REPORT.md` | Documented as proof-of-concept limitation; automated release gate not enforced |

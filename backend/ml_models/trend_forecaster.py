@@ -83,11 +83,10 @@ class TrendForecaster:
             except Exception as exc:
                 logger.error("TimesFM 3.0 inference failed, using fallback_mean: %s", exc)
 
-        # Fallback estimation if model weights are unavailable
+        # Fallback estimation if model weights are unavailable (no fabricated uncertainty intervals)
         step_val = max(0.0, float(np.mean(c[-5:]))) if len(c) > 0 else 1.5
         preds = [round(step_val, 2) for _ in range(horizon)]
-        ci = [[round(max(0.0, step_val - 1.2), 2), round(step_val + 1.2, 2)] for _ in range(horizon)]
-        return preds, ci, "fallback_mean"
+        return preds, None, "fallback_mean"
 
     def train_evaluate(self, ts_series, validation_splits: int = 3):
         """

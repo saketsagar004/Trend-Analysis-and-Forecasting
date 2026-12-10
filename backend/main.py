@@ -1,3 +1,4 @@
+import hashlib
 import os
 from fastapi import FastAPI, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
@@ -146,7 +147,8 @@ def get_trend_forecast(db: Session = Depends(get_db)):
     full_days = pd.date_range(df['discovery_date'].min(), last_date, freq='D')
     ts_series = df.groupby('discovery_date').size().reindex(full_days, fill_value=0).values
 
-    cache_key = (len(ts_series), str(last_date.date()), DEFAULT_HORIZON, DEFAULT_SPLITS)
+    series_hash = hashlib.sha256(ts_series.tobytes()).hexdigest()
+    cache_key = (series_hash, str(last_date.date()), DEFAULT_HORIZON, DEFAULT_SPLITS)
     if cache_key in _FORECAST_CACHE:
         return _FORECAST_CACHE[cache_key]
 

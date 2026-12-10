@@ -1,7 +1,9 @@
 import json
+import os
 import sys
 from pathlib import Path
 import numpy as np
+
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
 
@@ -33,8 +35,11 @@ def test_wape_zero_denominator_handling():
     assert compute_wape(np.array([0.0, 0.0]), np.array([1.0, 0.0])) == 100.0
 
 
-def test_trend_forecaster_attribution_and_no_stale_state():
+def test_offline_timesfm_loads_locally_and_no_stale_state():
     tf = TrendForecaster(local_files_only=True)
+    assert os.environ.get("HF_HUB_OFFLINE") == "1"
+    assert tf.timesfm_forecaster is not None
+
     short = np.array([1.0, 2.0, 3.0])
     err = tf.train_evaluate(short)
     assert "error" in err
@@ -43,10 +48,20 @@ def test_trend_forecaster_attribution_and_no_stale_state():
     res = tf.forecast(steps=5, ts_series=series, validation_metrics={"MAE": 1.0})
     assert len(res["forecast"]) == 5
     assert len(res["confidence_intervals"]) == 5
-    assert res["model_used"] in ("timesfm_3.0", "fallback_mean")
+    assert res["model_used"] == "timesfm_3.0"
 
 
-def test_api_findings_bounds_and_trends_contract():
+def test_fallback_mean_no_fabricated_intervals():
+    tf = TrendForecaster(local_files_only=True)
+    tf.timesfm_forecaster = None  # Simulate missing checkpoint
+    series = np.array([2.0, 3.0, 1.0, 4.0, 2.0, 3.0, 2.0, 5.0, 3.0, 2.0, 4.0, 3.0])
+    res = tf.forecast(steps=5, ts_series=series, validation_metrics={})
+    assert res["model_used"] == "fallback_mean"
+    assert res["confidence_intervals"] is None
+    assert len(res["forecast"]) == 5
+
+
+def test_direct_handlers_forecast_contract():
     db = SessionLocal()
     try:
         ok = get_findings(page=1, limit=5, db=db)
