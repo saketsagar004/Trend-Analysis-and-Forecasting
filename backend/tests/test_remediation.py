@@ -35,7 +35,8 @@ def test_wape_zero_denominator_handling():
     assert compute_wape(np.array([0.0, 0.0]), np.array([1.0, 0.0])) == 100.0
 
 
-def test_offline_timesfm_loads_locally_and_no_stale_state():
+def test_offline_timesfm_loads_locally_and_no_stale_state(tmp_path):
+    os.environ["HF_HUB_OFFLINE"] = "0"
     tf = TrendForecaster(local_files_only=True)
     assert os.environ.get("HF_HUB_OFFLINE") == "1"
     assert tf.timesfm_forecaster is not None
@@ -46,14 +47,20 @@ def test_offline_timesfm_loads_locally_and_no_stale_state():
 
     series = np.array([2.0, 3.0, 1.0, 4.0, 2.0, 3.0, 2.0, 5.0, 3.0, 2.0, 4.0, 3.0])
     res = tf.forecast(steps=5, ts_series=series, validation_metrics={"MAE": 1.0})
-    assert len(res["forecast"]) == 5
-    assert len(res["confidence_intervals"]) == 5
     assert res["model_used"] == "timesfm_3.0"
+    assert len(res["forecast"]) == 5
+    assert all(isinstance(v, float) and v >= 0.0 for v in res["forecast"])
+    assert len(res["confidence_intervals"]) == 5
+    assert all(len(ci) == 2 and ci[0] <= ci[1] for ci in res["confidence_intervals"])
 
 
-def test_fallback_mean_no_fabricated_intervals():
+def test_fallback_mean_no_fabricated_intervals(monkeypatch):
+    import timesfm
+    def _missing_checkpoint(*args, **kwargs):
+        raise FileNotFoundError("Local checkpoint not found")
+    monkeypatch.setattr(timesfm.TimesFM3Forecaster, "from_pretrained", _missing_checkpoint)
     tf = TrendForecaster(local_files_only=True)
-    tf.timesfm_forecaster = None  # Simulate missing checkpoint
+    assert tf.timesfm_forecaster is None
     series = np.array([2.0, 3.0, 1.0, 4.0, 2.0, 3.0, 2.0, 5.0, 3.0, 2.0, 4.0, 3.0])
     res = tf.forecast(steps=5, ts_series=series, validation_metrics={})
     assert res["model_used"] == "fallback_mean"

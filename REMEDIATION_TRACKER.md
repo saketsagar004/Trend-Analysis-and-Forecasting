@@ -2,7 +2,7 @@
 
 | ID | Finding | Status | Modified Files | Verification Evidence |
 | :--- | :--- | :--- | :--- | :--- |
-| 01 | Remote model loading risk | **Resolved** | `backend/ml_models/trend_forecaster.py` | `HF_HUB_OFFLINE=1` default; tested in `test_trend_forecaster_attribution_and_no_stale_state` |
+| 01 | Remote model loading risk | **Resolved** | `backend/ml_models/trend_forecaster.py`, `backend/tests/test_remediation.py` | Forces `HF_HUB_OFFLINE=1` when `local_files_only=True`; verified in `test_offline_timesfm_loads_locally_and_no_stale_state` & `test_fallback_mean_no_fabricated_intervals` |
 | 02 | Incomplete dependency declaration | **Resolved** | `backend/requirements.txt` | All 14 packages pinned to exact `.venv` versions |
 | 03 | Fixed local service URLs | **Resolved** | `frontend/src/App.jsx` | Uses `import.meta.env.VITE_API_URL` and `VITE_DB_URL`; verified via `npm run build` |
 | 04 | Working-directory-dependent paths | **Resolved** | `backend/db/database.py`, `backend/ml_models/severity_classifier.py` | Uses `Path(__file__).resolve()` absolute paths |
@@ -38,5 +38,5 @@
 | 34 | Random data displayed as measured | **Intentional** | `backend/data/synthetic_generator.py` | Synthetic dataset disclosed |
 | 35 | Misleading interface on failure | **Resolved** | `frontend/src/App.jsx` | Displays user-facing `forecastError` banner and clears stale forecast on failure; `vite build` passes |
 | 36 | Inconsistent empty-data contract | **Resolved** | `backend/main.py` | `/api/trends/descriptive` returns empty arrays; `/api/trends/forecast` raises `HTTPException(404)` |
-| 37 | Verification does not enforce correctness | **Resolved** | `backend/tests/test_remediation.py`, `backend/tests/test_http_contract.py` | `6/6` core `pytest` assertions passed; `TestClient` HTTP contract test hung on Windows `anyio` portal |
+| 37 | Verification does not enforce correctness | **Partial** | `backend/tests/test_remediation.py`, `backend/tests/test_http_contract.py` | `6/6` core & direct-handler `pytest` assertions passed; in-process HTTP (`TestClient`/`ASGITransport`) hangs on Windows Python 3.14 `anyio`/`asyncio` |
 | 38 | Known model limitation not a release gate | **Partial (Documented)** | `docs/OBJECTIVE2_TECHNICAL_REPORT.md` | Documented as proof-of-concept limitation; automated release gate not enforced |

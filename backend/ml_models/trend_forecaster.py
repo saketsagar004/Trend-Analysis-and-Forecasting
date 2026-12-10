@@ -31,7 +31,7 @@ class TrendForecaster:
         if _OFFICIAL_TIMESFM_AVAILABLE:
             try:
                 if self.local_files_only:
-                    os.environ.setdefault("HF_HUB_OFFLINE", "1")
+                    os.environ["HF_HUB_OFFLINE"] = "1"
                 self.timesfm_forecaster = timesfm.TimesFM3Forecaster.from_pretrained(
                     device=self.device
                 )
