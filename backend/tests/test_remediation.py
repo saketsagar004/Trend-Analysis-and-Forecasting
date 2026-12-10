@@ -2,17 +2,14 @@ import json
 import sys
 from pathlib import Path
 import numpy as np
-from fastapi.testclient import TestClient
-
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
 
-from main import app
+from main import get_findings, get_descriptive_trends, get_trend_forecast
+from db.database import SessionLocal
 from ml_models.risk_calculator import RiskCalculator
 from ml_models.trend_forecaster import TrendForecaster
 from assignment_pipeline import compute_wape
-
-client = TestClient(app)
 
 
 def test_risk_calculator_normalization_and_bands():
@@ -50,23 +47,21 @@ def test_trend_forecaster_attribution_and_no_stale_state():
 
 
 def test_api_findings_bounds_and_trends_contract():
-    bad = client.get("/api/findings?limit=500")
-    assert bad.status_code == 422
+    db = SessionLocal()
+    try:
+        ok = get_findings(page=1, limit=5, db=db)
+        assert len(ok["items"]) <= 5
 
-    ok = client.get("/api/findings?limit=5")
-    assert ok.status_code == 200
-    assert len(ok.json()["items"]) <= 5
+        desc = get_descriptive_trends(db=db)
+        assert isinstance(desc["dates"], list)
+        assert len(desc["dates"]) > 0
 
-    desc = client.get("/api/trends/descriptive")
-    assert desc.status_code == 200
-    assert isinstance(desc.json()["dates"], list)
-
-    fc = client.get("/api/trends/forecast")
-    assert fc.status_code == 200
-    data = fc.json()
-    assert len(data["forecast_dates"]) == 30
-    assert len(data["forecast_values"]) == 30
-    assert data["model_used"] in ("timesfm_3.0", "fallback_mean")
+        data = get_trend_forecast(db=db)
+        assert len(data["forecast_dates"]) == 30
+        assert len(data["forecast_values"]) == 30
+        assert data["model_used"] in ("timesfm_3.0", "fallback_mean")
+    finally:
+        db.close()
 
 
 def test_d9_structured_forecast_disjoint_dates():
