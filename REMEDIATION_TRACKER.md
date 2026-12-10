@@ -38,5 +38,5 @@
 | 34 | Random data displayed as measured | **Intentional** | `backend/data/synthetic_generator.py` | Synthetic dataset disclosed |
 | 35 | Misleading interface on failure | **Resolved** | `frontend/src/App.jsx` | Displays user-facing `forecastError` banner and clears stale forecast on failure; `vite build` passes |
 | 36 | Inconsistent empty-data contract | **Resolved** | `backend/main.py` | `/api/trends/descriptive` returns empty arrays; `/api/trends/forecast` raises `HTTPException(404)` |
-| 37 | Verification does not enforce correctness | **Partial** | `backend/tests/test_remediation.py`, `backend/tests/test_http_contract.py` | `6/6` core & direct-handler `pytest` assertions passed; in-process HTTP (`TestClient`/`ASGITransport`) hangs on Windows Python 3.14 `anyio`/`asyncio` |
+| 37 | Verification does not enforce correctness | **Resolved** | `backend/tests/test_remediation.py`, `backend/tests/test_http_contract.py` | `7/7` `pytest` assertions passed (`test_http_contract.py` real `uvicorn` HTTP + `test_remediation.py`) |
 | 38 | Known model limitation not a release gate | **Partial (Documented)** | `docs/OBJECTIVE2_TECHNICAL_REPORT.md` | Documented as proof-of-concept limitation; automated release gate not enforced |

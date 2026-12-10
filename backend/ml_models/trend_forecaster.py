@@ -54,7 +54,7 @@ class TrendForecaster:
             df["critical_ratio"] = df.get("critical_findings", 0) / df["total_findings"].replace(0, 1)
             df["total_rolling_3"] = df["total_findings"].rolling(window=3, min_periods=1).mean()
             df["total_rolling_6"] = df["total_findings"].rolling(window=6, min_periods=1).mean()
-            df["total_pop_change"] = df["total_findings"].pct_change().fillna(0)
+            df["total_pop_change"] = df["total_findings"].pct_change().replace([np.inf, -np.inf], 0).fillna(0)
         return df
 
     def _predict(self, context_series: np.ndarray, horizon: int = 30):
