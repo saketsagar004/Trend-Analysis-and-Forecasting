@@ -32,6 +32,11 @@ class TrendForecaster:
             try:
                 if self.local_files_only:
                     os.environ["HF_HUB_OFFLINE"] = "1"
+                    try:
+                        import huggingface_hub.constants as hf_constants
+                        hf_constants.HF_HUB_OFFLINE = True
+                    except Exception:
+                        pass
                 self.timesfm_forecaster = timesfm.TimesFM3Forecaster.from_pretrained(
                     device=self.device
                 )

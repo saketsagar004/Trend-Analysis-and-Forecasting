@@ -35,7 +35,12 @@ def test_wape_zero_denominator_handling():
     assert compute_wape(np.array([0.0, 0.0]), np.array([1.0, 0.0])) == 100.0
 
 
-def test_offline_timesfm_loads_locally_and_no_stale_state(tmp_path):
+def test_offline_timesfm_loads_locally_and_no_stale_state(monkeypatch):
+    import socket
+    def _block_network(*args, **kwargs):
+        raise RuntimeError("Outbound network access is blocked during offline test")
+    monkeypatch.setattr(socket, "create_connection", _block_network)
+
     os.environ["HF_HUB_OFFLINE"] = "0"
     tf = TrendForecaster(local_files_only=True)
     assert os.environ.get("HF_HUB_OFFLINE") == "1"

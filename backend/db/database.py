@@ -1,9 +1,10 @@
+import os
 from pathlib import Path
 from sqlalchemy import create_engine, event
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 
-DB_PATH = Path(__file__).resolve().parent.parent / "cyber_audit.db"
+DB_PATH = Path(os.getenv("CYBER_AUDIT_DB_PATH") or (Path(__file__).resolve().parent.parent / "cyber_audit.db"))
 SQLALCHEMY_DATABASE_URL = f"sqlite:///{DB_PATH.as_posix()}"
 
 engine = create_engine(
